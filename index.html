@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DDAM "KIDS" Attendance Calendar</title>
+    <meta name="theme-color" content="#C2185B">
+    <link rel="manifest" href="/DDAM-KIDS/manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="/DDAM-KIDS/kids-192.png">
+    <link rel="apple-touch-icon" href="/DDAM-KIDS/kids-512.png">
+    <!-- Firebase SDK 추가 -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <style>
+        /* 기존 스타일 유지 */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 10px;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
+        .logo-container {
+            text-align: center;
+            margin: 10px 0;
+            padding: 5px;
+            background-color: white;
+        }
+
+        .logo-container img {
+            max-height: 150px;
+            width: auto;
+            object-fit: contain;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 15px;
+        }
+
+        .header h1 {
+            font-size: 1.5em;
+            margin: 10px 0;
+            font-weight: 800;
+            color: #C2185B;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+        #current-month {
+            font-size: 1.8em;
+            font-weight: 800;
+            color: #C2185B;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+
+        .navigation {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 15px 0;
+        }
+
+        .navigation button {
+            background-color: #E91E63;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            margin: 0 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .navigation button:hover {
+            background-color: #C2185B;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+
+        .search-section {
+            margin: 15px 0;
+            text-align: center;
+        }
+
+        .search-section input {
+            padding: 12px;
+            width: 80%;
+            max-width: 300px;
+            border: 2px solid #E91E63;
+            border-radius: 4px;
+            margin-right: 10px;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .search-section input:focus {
+            outline: none;
+            border-color: #C2185B;
+            box-shadow: 0 4px 8px rgba(233,30,99,0.2);
+            transform: translateY(-2px);
+        }
+
+        .search-section input::placeholder {
+            color: #666;
+            font-weight: bold;
+        }
+
+        .attendance-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            border: 2px solid #333;
+            font-size: 0.9em;
+        }
+
+        .attendance-table th {
+            background-color: #f2f2f2;
+            padding: 8px;
+            border: 2px solid #333;
+            font-weight: bold;
+        }
+
+        .attendance-table td {
+            border: 2px solid #333;
+            height: 100px;
+            vertical-align: top;
+            width: calc(100% / 7);
+            padding: 3px;
+        }
+
+        .date-header {
+            font-weight: bold;
+            padding: 2px;
+            margin-bottom: 3px;
+            background-color: #f2f2f2;
+            border-bottom: 2px solid #333;
+            font-size: 0.9em;
+        }
+
+        .time-slot-container {
+            display: flex;
+            align-items: center;
+            margin: 3px 0;
+            font-size: 0.8em;
+            justify-content: space-between;
+        }
+
+        .time-label {
+            flex: 1;
+            padding-right: 5px;
+        }
+
+        .status-input {
+            width: 25px;
+            height: 25px;
+            border: 2px solid #333;
+            border-radius: 3px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 20px;
+            color: #cc0000;
+            user-select: none;
+            font-weight: bold;
+            background-color: white;
+        }
+
+        .status-input.checked {
+            background-color: #E91E63;
+            color: white;
+        }
+
+        .status-input.checked::after {
+            content: '✓';
+            display: block;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .add-student-section {
+            margin: 15px 0;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .add-student-section input,
+        .add-student-section select {
+            padding: 12px;
+            width: 80%;
+            max-width: 300px;
+            border: 2px solid #E91E63;
+            border-radius: 4px;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 10px;
+        }
+
+        .add-student-section input:focus,
+        .add-student-section select:focus {
+            outline: none;
+            border-color: #C2185B;
+            box-shadow: 0 4px 8px rgba(233,30,99,0.2);
+            transform: translateY(-2px);
+        }
+
+        .add-student-section input::placeholder {
+            color: #666;
+            font-weight: bold;
+        }
+
+        .add-student-section button {
+            padding: 12px 20px;
+            background-color: #E91E63;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1em;
+            width: 80%;
+            max-width: 300px;
+        }
+
+        .student-list {
+            margin: 15px 0;
+            padding: 10px;
+            background-color: #f9f9f9;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+        }
+
+        .student-list.hidden {
+            display: none;
+        }
+
+        .back-button {
+            background-color: #E91E63;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            margin: 15px 0;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: bold;
+            display: none;
+            width: 100%;
+            max-width: 300px;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .back-button:hover {
+            background-color: #C2185B;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+
+        .student-calendar {
+            display: none;
+        }
+
+        .student-calendar.active {
+            display: block;
+        }
+
+        .student-item {
+            padding: 10px;
+            margin: 5px 0;
+            background-color: white;
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            transition: all 0.2s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            display: block;
+        }
+
+        .student-item:active {
+            transform: scale(0.98);
+            background-color: #f0f0f0;
+        }
+
+        .student-item::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 5px;
+            height: 5px;
+            background: rgba(0, 0, 0, 0.1);
+            opacity: 0;
+            border-radius: 100%;
+            transform: scale(1, 1) translate(-50%);
+            transform-origin: 50% 50%;
+        }
+
+        .student-item:active::after {
+            animation: ripple 0.6s ease-out;
+        }
+
+        @keyframes ripple {
+            0% {
+                transform: scale(0, 0);
+                opacity: 0.5;
+            }
+            100% {
+                transform: scale(20, 20);
+                opacity: 0;
+            }
+        }
+
+        .student-item.selected {
+            background-color: #fce4ec;
+            border-left: 4px solid #E91E63;
+        }
+
+        .student-details {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .student-name {
+            font-weight: bold;
+            font-size: 1.5em;
+            color: #C2185B;
+            margin-bottom: 5px;
+        }
+
+        .student-phone {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .student-item button {
+            padding: 8px 15px;
+            margin: 5px 0;
+            width: 100%;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9em;
+            color: white;
+        }
+
+        .student-item button:first-of-type {
+            background-color: #ff6b6b;
+        }
+
+        .package-renewal {
+            background-color: #4dabf7;
+            color: white;
+        }
+
+        .memo-section {
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #f9f9f9;
+            border-radius: 4px;
+        }
+
+        .memo-textarea {
+            width: 100%;
+            min-height: 80px;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            resize: vertical;
+            margin-bottom: 10px;
+            font-size: 0.9em;
+        }
+
+        .memo-save-btn {
+            width: 100%;
+            padding: 10px;
+            background-color: #E91E63;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1em;
+        }
+
+        .save-confirmation {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #E91E63;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 4px;
+            display: none;
+            z-index: 1000;
+            text-align: center;
+            width: 80%;
+            max-width: 300px;
+        }
+
+        @media (max-width: 480px) {
+            .attendance-table {
+                font-size: 0.8em;
+            }
+
+            .attendance-table td {
+                height: 80px;
+            }
+
+            .status-input {
+                width: 20px;
+                height: 20px;
+                font-size: 16px;
+            }
+
+            .navigation button {
+                padding: 10px 15px;
+                font-size: 1em;
+            }
+
+            .header h1 {
+                font-size: 1.2em;
+            }
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(233,30,99,0.4);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(233,30,99,0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(233,30,99,0);
+            }
+        }
+
+        .search-section input:focus,
+        .add-student-section input:focus,
+        .add-student-section select:focus {
+            animation: pulse 1.5s infinite;
+        }
+
+        .student-stats {
+            background-color: #f9f9f9;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 10px;
+            background-color: white;
+            border-radius: 6px;
+            min-width: 150px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            color: #C2185B;
+            font-weight: 800;
+        }
+
+        .stat-value.warning {
+            color: #f44336;
+        }
+
+        .search-section, .add-student-section {
+            transition: all 0.3s ease;
+        }
+
+        .search-section.hidden, .add-student-section.hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="logo-container">
+        <img src="https://i.imgur.com/P90zEly.png" alt="DDAM STUDIO Logo">
+    </div>
+
+    <div class="header">
+        <h1>DDAM "KIDS" Attendance Calendar</h1>
+        <div class="navigation">
+            <button onclick="changeMonth(-1)">◀</button>
+            <span id="current-month" style="margin: 0 20px;"></span>
+            <button onclick="changeMonth(1)">▶</button>
+        </div>
+    </div>
+
+    <button class="back-button" onclick="showAllMembers()">BACK</button>
+
+    <div class="search-section">
+        <input type="text" id="memberSearch" placeholder="Search member..." onkeyup="searchMembers()">
+    </div>
+
+    <div class="add-student-section">
+        <input type="text" id="newStudentName" placeholder="Enter new member name">
+        <input type="tel" id="newStudentPhone" class="phone-input" placeholder="123-456-7890" maxlength="12">
+        <select id="classOption" class="class-option-select">
+            <option value="">CLASS OPTION</option>
+            <option value="per_class">Per class - $20/hr</option>
+            <option value="4_hours">4 Hours - $70</option>
+            <option value="8_hours">8 Hours - $140</option>
+            <option value="12_hours">12 Hours - $200</option>
+        </select>
+        <button onclick="addNewStudent()">Add Member</button>
+    </div>
+
+    <div class="legend">
+        <span>Attendance Mark: <span class="check-example">✓</span></span>
+    </div>
+
+    <div class="student-list">
+        <h3 onclick="toggleMemberList()">Member List</h3>
+        <div id="studentListContainer" class="student-list-content"></div>
+    </div>
+
+    <div class="student-tabs" id="studentTabs"></div>
+    <div id="studentCalendars"></div>
+    <div id="save-confirmation" class="save-confirmation">Changes saved successfully</div>
+    <script>
+        // Firebase 설정
+        const firebaseConfig = {
+            apiKey: "AIzaSyDis53iyWOdPZ8OXb7N1O15-L_eM9D7asA",
+            authDomain: "ddam-studio.firebaseapp.com",
+            projectId: "ddam-studio",
+            storageBucket: "ddam-studio.firebasestorage.app",
+            messagingSenderId: "272753641401",
+            appId: "1:272753641401:web:873d68f1cf4b8716469868",
+            measurementId: "G-C1ST9075LM",
+            databaseURL: "https://ddam-kids-default-rtdb.firebaseio.com/"
+        };
+
+        // Firebase 초기화
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        let year = new Date().getFullYear();
+        let month = new Date().getMonth();
+        const monthNames = ["January", "February", "March", "April", "May", "June",
+                          "July", "August", "September", "October", "November", "December"];
+
+        // Firebase에서 데이터 저장
+        async function saveToFirebase(path, data) {
+            try {
+                await database.ref(path).set(data);
+                return true;
+            } catch (error) {
+                console.error('Error saving to Firebase:', error);
+                return false;
+            }
+        }
+
+        // Firebase에서 데이터 로드
+        async function loadFromFirebase(path) {
+            try {
+                const snapshot = await database.ref(path).once('value');
+                return snapshot.val() || {};
+            } catch (error) {
+                console.error('Error loading from Firebase:', error);
+                return {};
+            }
+        }
+
+        // 학생 데이터 저장 함수 수정
+        async function saveStudentData(studentName, data) {
+            const success = await saveToFirebase(`students/${studentName}`, data);
+            if (success) {
+                const confirmation = document.getElementById('save-confirmation');
+                confirmation.textContent = 'Changes saved successfully';
+                confirmation.style.display = 'block';
+                setTimeout(() => {
+                    confirmation.style.display = 'none';
+                }, 3000);
+            }
+        }
+
+        // 출석 데이터 저장 함수 수정
+        async function saveAttendanceData(studentName) {
+            const calendar = document.querySelector('.student-calendar.active');
+            const attendanceData = {};
+            
+            calendar.querySelectorAll('.status-input').forEach(input => {
+                const date = input.dataset.date;
+                const time = input.dataset.time;
+                if (date && time) {
+                    if (!attendanceData[date]) {
+                        attendanceData[date] = {};
+                    }
+                    attendanceData[date][time] = input.classList.contains('checked') ? 'checked' : '';
+                }
+            });
+
+            const path = `attendance/${year}_${month}/${studentName}`;
+            const success = await saveToFirebase(path, attendanceData);
+            
+            if (success) {
+                updateAttendanceCount(studentName);
+                updateRemainingHours(studentName);
+            }
+        }
+
+        // 출석 데이터 로드 함수 수정
+        async function loadAttendanceData(specificStudent = null) {
+            if (!specificStudent) {
+                const studentListContainer = document.getElementById('studentListContainer');
+                studentListContainer.innerHTML = '';
+                
+                const studentsData = await loadFromFirebase('students');
+                Object.entries(studentsData).forEach(([name, data]) => {
+                    addStudentToList(name, data.phone || '', data.classOption || 'per_class');
+                });
+            }
+
+            if (specificStudent) {
+                const path = `attendance/${year}_${month}/${specificStudent}`;
+                const attendanceData = await loadFromFirebase(path);
+                
+                const calendar = document.querySelector('.student-calendar.active');
+                if (calendar) {
+                    Object.entries(attendanceData).forEach(([date, timeData]) => {
+                        Object.entries(timeData).forEach(([time, value]) => {
+                            const input = calendar.querySelector(
+                                `.status-input[data-date="${date}"][data-time="${time}"]`
+                            );
+                            if (input) {
+                                if (value === 'checked') {
+                                    input.classList.add('checked');
+                                } else {
+                                    input.classList.remove('checked');
+                                }
+                            }
+                        });
+                    });
+                }
+            }
+        }
+
+        // 새 학생 추가 함수 수정
+        async function addNewStudent() {
+            const nameInput = document.getElementById('newStudentName');
+            const phoneInput = document.getElementById('newStudentPhone');
+            const classSelect = document.getElementById('classOption');
+            const name = nameInput.value.trim();
+            const phone = phoneInput.value.trim();
+            
+            if (name) {
+                if (!phone) {
+                    if (!confirm('DO YOU WANT TO ADD MEMBER WITHOUT TELEPHONE NUMBER?')) {
+                        phoneInput.focus();
+                        phoneInput.style.borderColor = 'red';
+                        phoneInput.style.backgroundColor = '#fff0f0';
+                        return;
+                    }
+                }
+
+                let initialHours = 0;
+                let classOption = '';
+                
+                if (classSelect.value) {
+                    switch(classSelect.value) {
+                        case 'per_class': 
+                            initialHours = 1; 
+                            classOption = 'per_class';
+                            break;
+                        case '4_hours': 
+                            initialHours = 4; 
+                            classOption = '4_hours';
+                            break;
+                        case '8_hours': 
+                            initialHours = 8; 
+                            classOption = '8_hours';
+                            break;
+                        case '12_hours': 
+                            initialHours = 12; 
+                            classOption = '12_hours';
+                            break;
+                    }
+                }
+
+                const studentData = {
+                    name: name,
+                    phone: phone,
+                    classOption: classOption,
+                    totalHours: initialHours,
+                    usedHours: 0,
+                    remainingHours: initialHours,
+                    memo: ''
+                };
+                
+                const success = await saveToFirebase(`students/${name}`, studentData);
+                
+                if (success) {
+                    addStudentToList(name, phone, classOption);
+                    nameInput.value = '';
+                    phoneInput.value = '';
+                    classSelect.value = ''; // CLASS OPTION으로 초기화
+                    
+                    const confirmation = document.getElementById('save-confirmation');
+                    confirmation.textContent = classOption ? `New member added. Initial hours: ${initialHours}` : 'New member added without class option';
+                    confirmation.style.display = 'block';
+                    setTimeout(() => {
+                        confirmation.style.display = 'none';
+                    }, 3000);
+                }
+            }
+        }
+
+        // 학생 삭제 함수 수정
+        async function removeStudent(studentName) {
+            if (confirm('Are you sure you want to delete this member?\nAll attendance records will be deleted.')) {
+                try {
+                    // 학생 데이터 삭제
+                    await database.ref(`students/${studentName}`).remove();
+                    
+                    // 출석 데이터 삭제
+                    for (let y = year - 1; y <= year + 1; y++) {
+                        for (let m = 0; m < 12; m++) {
+                            await database.ref(`attendance/${y}_${m}/${studentName}`).remove();
+                        }
+                    }
+                    
+                    // UI 업데이트
+                    const studentItems = document.querySelectorAll('.student-item');
+                    studentItems.forEach(item => {
+                        if (item.querySelector('.student-name').textContent === studentName) {
+                            item.remove();
+                        }
+                    });
+                    
+                    document.getElementById('studentCalendars').innerHTML = '';
+                    
+                    const confirmation = document.getElementById('save-confirmation');
+                    confirmation.textContent = 'Member has been deleted';
+                    confirmation.style.display = 'block';
+                    setTimeout(() => {
+                        confirmation.style.display = 'none';
+                    }, 3000);
+                } catch (error) {
+                    console.error('Error deleting student:', error);
+                }
+            }
+        }
+
+        // 메모 저장 함수 수정
+        async function saveMemo(studentName) {
+            const memoTextarea = document.querySelector('.memo-textarea');
+            const memo = memoTextarea.value;
+            
+            const studentData = await loadFromFirebase(`students/${studentName}`);
+            studentData.memo = memo;
+            
+            const success = await saveToFirebase(`students/${studentName}`, studentData);
+            
+            if (success) {
+                const confirmation = document.getElementById('save-confirmation');
+                confirmation.textContent = 'Memo saved successfully';
+                confirmation.style.display = 'block';
+                setTimeout(() => {
+                    confirmation.style.display = 'none';
+                }, 3000);
+            }
+        }
+
+        // 페이지 로드 시 초기화
+        window.addEventListener('load', async () => {
+            document.getElementById('current-month').textContent = `${monthNames[month]} ${year}`;
+            await loadAttendanceData();
+            
+            // Service Worker 등록
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/DDAM-KIDS/service-worker.js')
+                    .then((registration) => {
+                        console.log('Service Worker 등록 성공:', registration.scope);
+                    })
+                    .catch((error) => {
+                        console.log('Service Worker 등록 실패:', error);
+                    });
+            }
+        });
+
+        async function updateRemainingHours(studentName) {
+            const studentItems = document.querySelectorAll('.student-item');
+            
+            for (const item of studentItems) {
+                if (item.querySelector('.student-name').textContent === studentName) {
+                    const studentData = await loadFromFirebase(`students/${studentName}`);
+                    const classOption = item.querySelector('.class-option-select').value;
+                    
+                    let totalHours = studentData.totalHours || 0;
+                    let usedHours = 0;
+                    
+                    // 모든 월의 출석 데이터를 Firebase에서 가져와서 계산
+                    for (let y = year - 1; y <= year + 1; y++) {
+                        for (let m = 0; m < 12; m++) {
+                            const attendanceData = await loadFromFirebase(`attendance/${y}_${m}/${studentName}`);
+                            if (attendanceData) {
+                                Object.values(attendanceData).forEach(timeSlots => {
+                                    Object.values(timeSlots).forEach(status => {
+                                        if (status === 'checked') usedHours++;
+                                    });
+                                });
+                            }
+                        }
+                    }
+                    
+                    const remainingHours = totalHours - usedHours;
+                    const remainingDisplay = item.querySelector('.remaining-hours') || 
+                                          document.createElement('span');
+                    remainingDisplay.className = 'remaining-hours';
+                    remainingDisplay.textContent = `Remaining hours: ${remainingHours}`;
+                    remainingDisplay.style.color = remainingHours < 0 ? 'red' : 'black';
+                    
+                    if (!item.querySelector('.remaining-hours')) {
+                        item.querySelector('.student-details').appendChild(remainingDisplay);
+                    }
+                    
+                    const updatedStudentData = {
+                        ...studentData,
+                        usedHours: usedHours,
+                        remainingHours: remainingHours
+                    };
+                    
+                    await saveToFirebase(`students/${studentName}`, updatedStudentData);
+                }
+            }
+        }
+
+        function searchMembers() {
+            const searchText = document.getElementById('memberSearch').value.toLowerCase();
+            const members = document.querySelectorAll('.student-item');
+            
+            members.forEach(member => {
+                const memberName = member.querySelector('.student-name').textContent.toLowerCase();
+                const memberPhone = member.querySelector('.student-phone').textContent.toLowerCase();
+                
+                if (memberName.includes(searchText) || memberPhone.includes(searchText)) {
+                    member.style.display = 'block';
+                } else {
+                    member.style.display = 'none';
+                }
+            });
+        }
+
+        function generateCalendarContent(tbody) {
+            const firstDay = new Date(year, month, 1);
+            const lastDay = new Date(year, month + 1, 0);
+            const prevMonthLastDay = new Date(year, month, 0);
+            
+            let date = 1;
+            let nextMonthDate = 1;
+
+            const weeksInMonth = Math.ceil((firstDay.getDay() + lastDay.getDate()) / 7);
+            
+            for (let week = 0; week < weeksInMonth; week++) {
+                const row = document.createElement('tr');
+                
+                for (let day = 0; day < 7; day++) {
+                    const cell = document.createElement('td');
+                    
+                    if (week === 0 && day < firstDay.getDay()) {
+                        const prevDate = prevMonthLastDay.getDate() - firstDay.getDay() + day + 1;
+                        cell.innerHTML = `
+                            <div class="date-header other-month">${prevDate}</div>
+                            <div class="time-slots"></div>
+                        `;
+                    } else if (date > lastDay.getDate()) {
+                        cell.innerHTML = `
+                            <div class="date-header other-month">${nextMonthDate}</div>
+                            <div class="time-slots"></div>
+                        `;
+                        nextMonthDate++;
+                    } else {
+                        cell.innerHTML = `
+                            <div class="date-header ${day === 0 ? 'sunday' : ''}">${date}</div>
+                            <div class="time-slots">
+                                ${day !== 0 ? `
+                                    <div class="time-slot-container">
+                                        <div class="time-label">AM</div>
+                                        <div class="status-input" data-date="${date}" data-time="AM"></div>
+                                    </div>
+                                    <div class="time-slot-container">
+                                        <div class="time-label">PM</div>
+                                        <div class="status-input" data-date="${date}" data-time="PM"></div>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        `;
+                        date++;
+                    }
+                    
+                    if (day === 0) {
+                        cell.classList.add('weekend');
+                    }
+                    
+                    row.appendChild(cell);
+                }
+                tbody.appendChild(row);
+            }
+        }
+
+        async function showStudentCalendar(studentName) {
+            // 멤버 리스트 숨기기
+            document.querySelector('.student-list').classList.add('hidden');
+            // BACK 버튼 표시
+            document.querySelector('.back-button').style.display = 'block';
+            // 검색 섹션과 새 멤버 추가 섹션 숨기기
+            document.querySelector('.search-section').classList.add('hidden');
+            document.querySelector('.add-student-section').classList.add('hidden');
+            
+            const calendarsContainer = document.getElementById('studentCalendars');
+            calendarsContainer.innerHTML = '';
+            
+            const calendar = document.createElement('div');
+            calendar.className = 'student-calendar active';
+            calendar.id = `calendar-${studentName}`;
+            
+            // Firebase에서 학생 데이터 가져오기
+            const studentData = await loadFromFirebase(`students/${studentName}`);
+            const memo = studentData.memo || '';
+            
+            const studentHeader = document.createElement('div');
+            studentHeader.className = 'student-header';
+            studentHeader.innerHTML = `<h2>${studentName}'s Attendance</h2>`;
+            calendarsContainer.appendChild(studentHeader);
+
+            // 통계 섹션 추가
+            const statsSection = document.createElement('div');
+            statsSection.className = 'student-stats';
+            
+            // 이번 달 수업 수 계산
+            let thisMonthClasses = 0;
+            const attendanceData = await loadFromFirebase(`attendance/${year}_${month}/${studentName}`);
+            if (attendanceData) {
+                Object.values(attendanceData).forEach(timeSlots => {
+                    Object.values(timeSlots).forEach(status => {
+                        if (status === 'checked') thisMonthClasses++;
+                    });
+                });
+            }
+
+            // 남은 시간 계산
+            const remainingHours = studentData.remainingHours || 0;
+            
+            statsSection.innerHTML = `
+                <div class="stat-item">
+                    <div class="stat-label">This Month Classes</div>
+                    <div class="stat-value">${thisMonthClasses}</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Remaining Hours</div>
+                    <div class="stat-value ${remainingHours < 0 ? 'warning' : ''}">${remainingHours}</div>
+                </div>
+            `;
+            
+            calendarsContainer.appendChild(statsSection);
+            
+            const calendarTemplate = `
+                <table class="attendance-table">
+                    <thead>
+                        <tr>
+                            <th>Sun</th>
+                            <th>Mon</th>
+                            <th>Tue</th>
+                            <th>Wed</th>
+                            <th>Thu</th>
+                            <th>Fri</th>
+                            <th>Sat</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            `;
+            calendar.innerHTML = calendarTemplate;
+            calendarsContainer.appendChild(calendar);
+
+            // 메모 섹션을 캘린더 아래에 추가
+            const memoSection = document.createElement('div');
+            memoSection.className = 'memo-section';
+            memoSection.innerHTML = `
+                <h3>Memo</h3>
+                <textarea class="memo-textarea" placeholder="Write memo here...">${memo}</textarea>
+                <button class="memo-save-btn" onclick="saveMemo('${studentName}')">Save Memo</button>
+            `;
+            calendarsContainer.appendChild(memoSection);
+            
+            generateCalendarContent(calendar.querySelector('tbody'));
+            initializeAttendanceListeners(studentName);
+            loadAttendanceData(studentName);
+        }
+
+        function showAllMembers() {
+            // 멤버 리스트 표시
+            document.querySelector('.student-list').classList.remove('hidden');
+            // BACK 버튼 숨기기
+            document.querySelector('.back-button').style.display = 'none';
+            // 검색 섹션과 새 멤버 추가 섹션 표시
+            document.querySelector('.search-section').classList.remove('hidden');
+            document.querySelector('.add-student-section').classList.remove('hidden');
+            // 캘린더 컨테이너 초기화
+            document.getElementById('studentCalendars').innerHTML = '';
+            // 선택된 멤버 스타일 제거
+            document.querySelectorAll('.student-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+        }
+
+        function addStudentToList(name, phone, classOption) {
+            const container = document.getElementById('studentListContainer');
+            const div = document.createElement('div');
+            div.className = 'student-item';
+            
+            div.innerHTML = `
+                <div class="student-details">
+                    <span class="student-name">${name}</span>
+                    <span class="student-phone">${formatPhoneNumber(phone)}</span>
+                    <select class="class-option-select" onchange="updateClassOption('${name}', this)" style="display: none;">
+                        <option value="per_class" ${classOption === 'per_class' ? 'selected' : ''}>Per class - $20/hr</option>
+                        <option value="4_hours" ${classOption === '4_hours' ? 'selected' : ''}>4 Hours - $70</option>
+                        <option value="8_hours" ${classOption === '8_hours' ? 'selected' : ''}>8 Hours - $140</option>
+                        <option value="12_hours" ${classOption === '12_hours' ? 'selected' : ''}>12 Hours - $200</option>
+                    </select>
+                    <span class="attendance-count">This month: 0 classes</span>
+                    <div style="display: flex; justify-content: center; gap: 10px;">
+                        <button onclick="removeStudent('${name}')" style="background-color: #cccccc; width: 50%;">Delete</button>
+                        <button class="package-renewal" onclick="renewPackage('${name}')" style="width: 50%;">Renew Package</button>
+                    </div>
+                </div>
+            `;
+
+            div.addEventListener('click', function(e) {
+                if (!['BUTTON', 'SELECT'].includes(e.target.tagName)) {
+                    // 이전에 선택된 멤버의 selected 클래스 제거
+                    document.querySelectorAll('.student-item').forEach(item => {
+                        item.classList.remove('selected');
+                    });
+                    // 현재 멤버에 selected 클래스 추가
+                    div.classList.add('selected');
+                    showStudentCalendar(name);
+                }
+            });
+            
+            container.appendChild(div);
+            updateAttendanceCount(name);
+            updateRemainingHours(name);
+        }
+
+        function renewPackage(studentName) {
+            const studentItems = document.querySelectorAll('.student-item');
+            let studentItem = null;
+            
+            studentItems.forEach(item => {
+                if (item.querySelector('.student-name').textContent === studentName) {
+                    studentItem = item;
+                }
+            });
+
+            if (!studentItem) return;
+
+            const studentData = JSON.parse(localStorage.getItem(`student_data_${studentName}`) || '{}');
+            const currentTotalHours = studentData.totalHours || 0;
+            const currentClassOption = studentData.classOption || 'per_class';
+            
+            // 패키지 선택을 위한 모달 창 생성
+            const modal = document.createElement('div');
+            modal.className = 'package-renewal-modal'; // 클래스 이름 추가
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background-color: rgba(0, 0, 0, 0.5);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                z-index: 1000;
+            `;
+
+            const modalContent = document.createElement('div');
+            modalContent.style.cssText = `
+                background-color: white;
+                padding: 20px;
+                border-radius: 8px;
+                width: 400px;
+                max-width: 90%;
+            `;
+
+            modalContent.innerHTML = `
+                <h3 style="margin-top: 0;">Package Renewal - ${studentName}</h3>
+                <p>Current Remaining Hours: ${currentTotalHours} hours</p>
+                <p>Current Package: ${getPackageName(currentClassOption)}</p>
+                <div style="margin: 20px 0;">
+                    <label style="display: block; margin-bottom: 10px;">Select New Package:</label>
+                    <select id="newPackageSelect" style="width: 100%; padding: 8px; margin-bottom: 15px;">
+                        <option value="per_class">Per class - $20/hr</option>
+                        <option value="4_hours">4 Hours - $70</option>
+                        <option value="8_hours">8 Hours - $140</option>
+                        <option value="12_hours">12 Hours - $200</option>
+                    </select>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button onclick="closePackageModal()" style="padding: 8px 15px; background-color: #ccc; border: none; border-radius: 4px; cursor: pointer;">Cancel</button>
+                    <button onclick="confirmPackageRenewal('${studentName}')" style="padding: 8px 15px; background-color: #E91E63; color: white; border: none; border-radius: 4px; cursor: pointer;">Renew</button>
+                </div>
+            `;
+
+            modal.appendChild(modalContent);
+            document.body.appendChild(modal);
+        }
+
+        function getPackageName(classOption) {
+            switch(classOption) {
+                case 'per_class': return 'Per class - $20/hr';
+                case '4_hours': return '4 Hours - $70';
+                case '8_hours': return '8 Hours - $140';
+                case '12_hours': return '12 Hours - $200';
+                default: return 'Unknown';
+            }
+        }
+
+        async function confirmPackageRenewal(studentName) {
+            const modal = document.querySelector('.package-renewal-modal');
+            const newPackageSelect = modal.querySelector('#newPackageSelect');
+            const newPackage = newPackageSelect.value;
+            
+            const studentData = await loadFromFirebase(`students/${studentName}`);
+            const currentTotalHours = studentData.totalHours || 0;
+            
+            let additionalHours = 0;
+            let packageName = '';
+            
+            switch(newPackage) {
+                case 'per_class': 
+                    additionalHours = 1;
+                    packageName = 'Per class';
+                    break;
+                case '4_hours': 
+                    additionalHours = 4;
+                    packageName = '4 Hours';
+                    break;
+                case '8_hours': 
+                    additionalHours = 8;
+                    packageName = '8 Hours';
+                    break;
+                case '12_hours': 
+                    additionalHours = 12;
+                    packageName = '12 Hours';
+                    break;
+            }
+            
+            const newTotalHours = currentTotalHours + additionalHours;
+            
+            const updatedStudentData = {
+                ...studentData,
+                totalHours: newTotalHours,
+                classOption: newPackage
+            };
+            
+            const success = await saveToFirebase(`students/${studentName}`, updatedStudentData);
+            
+            if (success) {
+                // 학생 목록의 패키지 선택 업데이트
+                const studentItems = document.querySelectorAll('.student-item');
+                studentItems.forEach(item => {
+                    if (item.querySelector('.student-name').textContent === studentName) {
+                        item.querySelector('.class-option-select').value = newPackage;
+                    }
+                });
+                
+                const confirmation = document.getElementById('save-confirmation');
+                confirmation.textContent = `${packageName} package renewed. Total hours: ${newTotalHours}`;
+                confirmation.style.display = 'block';
+                setTimeout(() => {
+                    confirmation.style.display = 'none';
+                }, 3000);
+                
+                updateRemainingHours(studentName);
+                closePackageModal();
+            }
+        }
+
+        function closePackageModal() {
+            const modal = document.querySelector('.package-renewal-modal');
+            if (modal) {
+                modal.remove();
+            }
+        }
+
+        function updateClassOption(studentName, select) {
+            saveAttendanceData(studentName);
+            updateRemainingHours(studentName);
+        }
+
+        async function updateAttendanceCount(studentName) {
+            let totalAttendanceCount = 0;
+            const attendanceData = await loadFromFirebase(`attendance/${year}_${month}/${studentName}`);
+            
+            if (attendanceData) {
+                Object.values(attendanceData).forEach(timeSlots => {
+                    Object.values(timeSlots).forEach(status => {
+                        if (status === 'checked') {
+                            totalAttendanceCount++;
+                        }
+                    });
+                });
+            }
+
+            const studentItems = document.querySelectorAll('.student-item');
+            studentItems.forEach(item => {
+                if (item.querySelector('.student-name').textContent === studentName) {
+                    const attendanceCountElement = item.querySelector('.attendance-count');
+                    if (attendanceCountElement) {
+                        attendanceCountElement.textContent = `This month: ${totalAttendanceCount} classes`;
+                    }
+                }
+            });
+        }
+
+        function initializeAttendanceListeners(studentName) {
+            document.querySelectorAll('.status-input').forEach(input => {
+                input.removeEventListener('click', handleAttendanceClick);
+                input.addEventListener('click', (e) => handleAttendanceClick(e, studentName));
+            });
+        }
+
+        async function handleAttendanceClick(e, studentName) {
+            const input = e.target;
+            input.classList.toggle('checked');
+            
+            if (input.classList.contains('checked')) {
+                input.style.backgroundColor = '#E91E63';
+                input.style.color = 'white';
+            } else {
+                input.style.backgroundColor = 'white';
+                input.style.color = '#cc0000';
+            }
+            
+            await saveAttendanceData(studentName);
+            await updateAttendanceCount(studentName);
+            await updateRemainingHours(studentName);
+            
+            // 통계 섹션 업데이트
+            const statsSection = document.querySelector('.student-stats');
+            if (statsSection) {
+                // 이번 달 수업 수 다시 계산
+                let thisMonthClasses = 0;
+                const attendanceData = await loadFromFirebase(`attendance/${year}_${month}/${studentName}`);
+                if (attendanceData) {
+                    Object.values(attendanceData).forEach(timeSlots => {
+                        Object.values(timeSlots).forEach(status => {
+                            if (status === 'checked') thisMonthClasses++;
+                        });
+                    });
+                }
+
+                // 남은 시간 다시 계산
+                const studentData = await loadFromFirebase(`students/${studentName}`);
+                const remainingHours = studentData.remainingHours || 0;
+
+                // 통계 섹션 업데이트
+                statsSection.innerHTML = `
+                    <div class="stat-item">
+                        <div class="stat-label">This Month Classes</div>
+                        <div class="stat-value">${thisMonthClasses}</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Remaining Hours</div>
+                        <div class="stat-value ${remainingHours < 0 ? 'warning' : ''}">${remainingHours}</div>
+                    </div>
+                `;
+            }
+        }
+
+        function changeMonth(delta) {
+            month += delta;
+            if (month < 0) {
+                month = 11;
+                year--;
+            } else if (month > 11) {
+                month = 0;
+                year++;
+            }
+            document.getElementById('current-month').textContent = `${monthNames[month]} ${year}`;
+            
+            // 선택된 멤버가 있는 경우 해당 멤버의 캘린더 업데이트
+            const selectedStudent = document.querySelector('.student-item.selected .student-name');
+            if (selectedStudent) {
+                showStudentCalendar(selectedStudent.textContent);
+            }
+        }
+
+        function toggleMemberList() {
+            const content = document.getElementById('studentListContainer');
+            const header = document.querySelector('.student-list h3');
+            content.classList.toggle('collapsed');
+            header.classList.toggle('collapsed');
+        }
+
+        document.getElementById('newStudentName').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                addNewStudent();
+            }
+        });
+
+        document.getElementById('newStudentPhone').addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\D/g, ''); // 숫자만 남기기
+            if (value.length > 10) value = value.slice(0, 10); // 최대 10자리로 제한
+            
+            // 전화번호 포맷팅 (123-456-7890)
+            if (value.length >= 6) {
+                value = value.slice(0, 3) + '-' + value.slice(3, 6) + '-' + value.slice(6);
+            } else if (value.length >= 3) {
+                value = value.slice(0, 3) + '-' + value.slice(3);
+            }
+            
+            e.target.value = value;
+            // 입력이 시작되면 빨간색 스타일 제거
+            e.target.style.borderColor = '#E91E63';
+            e.target.style.backgroundColor = 'white';
+        });
+
+        function formatPhoneNumber(phone) {
+            const cleaned = phone.replace(/\D/g, '');
+            if (cleaned.length === 10) {
+                return cleaned.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3');
+            }
+            return phone;
+        }
+    </script>
+</body>
+</html>
