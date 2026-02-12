@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>DDAM "KIDS" Attendance Calendar</title>
+    <title>HI DANCE "KIDS" Attendance Calendar</title>
     <meta name="theme-color" content="#C2185B">
     <link rel="manifest" href="/DDAM-KIDS/manifest.json">
     <link rel="icon" type="image/png" sizes="192x192" href="/DDAM-KIDS/kids-192.png">
@@ -350,10 +350,30 @@
             font-size: 0.9em;
         }
 
+        .student-item-actions {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: nowrap;
+            margin: 5px 0;
+        }
+
+        .student-item-actions button {
+            flex: 1;
+            min-width: 0;
+            padding: 8px 6px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85em;
+            color: white;
+            white-space: nowrap;
+        }
+
         .student-item button {
             padding: 8px 15px;
             margin: 5px 0;
-            width: 100%;
             border: none;
             border-radius: 4px;
             cursor: pointer;
@@ -366,7 +386,65 @@
         }
 
         .package-renewal {
-            background-color: #4dabf7;
+            background-color: #2f9e44;
+            color: white;
+        }
+
+        .edit-member-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .edit-member-modal .modal-content {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: 400px;
+            max-width: 90%;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .edit-member-modal input,
+        .edit-member-modal select {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0;
+            border: 2px solid #E91E63;
+            border-radius: 4px;
+            font-size: 1em;
+            box-sizing: border-box;
+        }
+
+        .edit-member-modal .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .edit-member-modal .modal-actions button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.95em;
+        }
+
+        .edit-member-modal .modal-actions .btn-cancel {
+            background-color: #ccc;
+            color: #333;
+        }
+
+        .edit-member-modal .modal-actions .btn-save {
+            background-color: #E91E63;
             color: white;
         }
 
@@ -438,6 +516,16 @@
             .header h1 {
                 font-size: 1.2em;
             }
+
+            .student-item-actions {
+                gap: 6px;
+                flex-wrap: nowrap;
+            }
+
+            .student-item-actions button {
+                padding: 6px 4px;
+                font-size: 0.8em;
+            }
         }
 
         @keyframes pulse {
@@ -508,11 +596,11 @@
 </head>
 <body>
     <div class="logo-container">
-        <img src="https://i.imgur.com/P90zEly.png" alt="DDAM STUDIO Logo">
+        <img src="https://static.wixstatic.com/media/e9143e_d2bcbd16649a41af962fbc903b0cd25f~mv2.png" alt="HI DANCE KIDS Logo">
     </div>
 
     <div class="header">
-        <h1>DDAM "KIDS" Attendance Calendar</h1>
+        <h1>HI DANCE "KIDS" Attendance Calendar</h1>
         <div class="navigation">
             <button onclick="changeMonth(-1)">◀</button>
             <span id="current-month" style="margin: 0 20px;"></span>
@@ -1054,9 +1142,10 @@
                         <option value="12_hours" ${classOption === '12_hours' ? 'selected' : ''}>12 Hours - $200</option>
                     </select>
                     <span class="attendance-count">This month: 0 classes</span>
-                    <div style="display: flex; justify-content: center; gap: 10px;">
-                        <button onclick="removeStudent('${name}')" style="background-color: #cccccc; width: 50%;">Delete</button>
-                        <button class="package-renewal" onclick="renewPackage('${name}')" style="width: 50%;">Renew Package</button>
+                    <div class="student-item-actions">
+                        <button onclick="event.stopPropagation(); openEditModal('${String(name).replace(/'/g, "\\'")}')" style="background-color: #4dabf7;">Edit</button>
+                        <button onclick="event.stopPropagation(); removeStudent('${name}')" style="background-color: #cccccc;">Delete</button>
+                        <button class="package-renewal" onclick="event.stopPropagation(); renewPackage('${name}')">Renew</button>
                     </div>
                 </div>
             `;
@@ -1218,6 +1307,156 @@
             if (modal) {
                 modal.remove();
             }
+        }
+
+        async function openEditModal(studentName) {
+            const studentData = await loadFromFirebase(`students/${studentName}`);
+            if (!studentData) return;
+
+            const modal = document.createElement('div');
+            modal.className = 'edit-member-modal';
+            modal.dataset.oldName = studentName;
+            modal.innerHTML = `
+                <div class="modal-content">
+                    <h3 style="margin-top: 0; color: #C2185B;">Edit Member</h3>
+                    <label style="font-weight: bold;">Name</label>
+                    <input type="text" id="editStudentName" value="${escapeHtml(studentName)}" placeholder="Member name">
+                    <label style="font-weight: bold;">Phone</label>
+                    <input type="tel" id="editStudentPhone" value="${escapeHtml(studentData.phone || '')}" placeholder="123-456-7890" maxlength="12">
+                    <label style="font-weight: bold;">Class Option</label>
+                    <select id="editClassOption">
+                        <option value="per_class" ${(studentData.classOption || '') === 'per_class' ? 'selected' : ''}>Per class - $20/hr</option>
+                        <option value="4_hours" ${(studentData.classOption || '') === '4_hours' ? 'selected' : ''}>4 Hours - $70</option>
+                        <option value="8_hours" ${(studentData.classOption || '') === '8_hours' ? 'selected' : ''}>8 Hours - $140</option>
+                        <option value="12_hours" ${(studentData.classOption || '') === '12_hours' ? 'selected' : ''}>12 Hours - $200</option>
+                    </select>
+                    <div class="modal-actions">
+                        <button class="btn-cancel" onclick="closeEditModal()">Cancel</button>
+                        <button class="btn-save" onclick="saveEditedStudent()">Save</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            // 전화번호 입력 포맷
+            const phoneInput = modal.querySelector('#editStudentPhone');
+            phoneInput.addEventListener('input', function(e) {
+                let value = e.target.value.replace(/\D/g, '');
+                if (value.length > 10) value = value.slice(0, 10);
+                if (value.length >= 6) {
+                    value = value.slice(0, 3) + '-' + value.slice(3, 6) + '-' + value.slice(6);
+                } else if (value.length >= 3) {
+                    value = value.slice(0, 3) + '-' + value.slice(3);
+                }
+                e.target.value = value;
+            });
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function closeEditModal() {
+            const modal = document.querySelector('.edit-member-modal');
+            if (modal) modal.remove();
+        }
+
+        async function saveEditedStudent() {
+            const modal = document.querySelector('.edit-member-modal');
+            if (!modal) return;
+            const oldName = modal.dataset.oldName || '';
+
+            const newNameInput = modal.querySelector('#editStudentName');
+            const newPhoneInput = modal.querySelector('#editStudentPhone');
+            const newClassOptionSelect = modal.querySelector('#editClassOption');
+
+            const newName = newNameInput.value.trim();
+            const newPhone = newPhoneInput.value.trim();
+            const newClassOption = newClassOptionSelect.value;
+
+            if (!newName) {
+                alert('Please enter member name.');
+                return;
+            }
+
+            const studentData = await loadFromFirebase(`students/${oldName}`);
+            if (!studentData) return;
+
+            const updatedData = {
+                ...studentData,
+                name: newName,
+                phone: newPhone,
+                classOption: newClassOption
+            };
+
+            if (oldName === newName) {
+                // 이름 변경 없음: 기존 경로에 업데이트
+                const success = await saveToFirebase(`students/${oldName}`, updatedData);
+                if (success) {
+                    const item = Array.from(document.querySelectorAll('.student-item')).find(
+                        el => el.querySelector('.student-name').textContent === oldName
+                    );
+                    if (item) {
+                        item.querySelector('.student-name').textContent = newName;
+                        item.querySelector('.student-phone').textContent = formatPhoneNumber(newPhone);
+                        item.querySelector('.class-option-select').value = newClassOption;
+                        item.querySelector('.class-option-select').setAttribute('onchange', `updateClassOption('${newName}', this)`);
+                        item.querySelector('button[onclick*="openEditModal"]').setAttribute('onclick', `event.stopPropagation(); openEditModal('${newName}')`);
+                        item.querySelector('button[onclick*="removeStudent"]').setAttribute('onclick', `event.stopPropagation(); removeStudent('${newName}')`);
+                        item.querySelector('button[onclick*="renewPackage"]').setAttribute('onclick', `event.stopPropagation(); renewPackage('${newName}')`);
+                        item.onclick = null;
+                        item.addEventListener('click', function(e) {
+                            if (!['BUTTON', 'SELECT'].includes(e.target.tagName)) {
+                                document.querySelectorAll('.student-item').forEach(i => i.classList.remove('selected'));
+                                item.classList.add('selected');
+                                showStudentCalendar(newName);
+                            }
+                        });
+                    }
+                    closeEditModal();
+                    showSaveConfirmation('Member updated successfully');
+                }
+                return;
+            }
+
+            // 이름 변경: 새 키에 저장 후 출석 데이터 복사, 구 데이터 삭제
+            const success = await saveToFirebase(`students/${newName}`, updatedData);
+            if (!success) return;
+
+            for (let y = year - 1; y <= year + 1; y++) {
+                for (let m = 0; m < 12; m++) {
+                    const path = `attendance/${y}_${m}/${oldName}`;
+                    const attendanceData = await loadFromFirebase(path);
+                    if (attendanceData && Object.keys(attendanceData).length > 0) {
+                        await saveToFirebase(`attendance/${y}_${m}/${newName}`, attendanceData);
+                    }
+                    await database.ref(path).remove();
+                }
+            }
+            await database.ref(`students/${oldName}`).remove();
+
+            const oldItem = Array.from(document.querySelectorAll('.student-item')).find(
+                el => el.querySelector('.student-name').textContent === oldName
+            );
+            if (oldItem) {
+                oldItem.remove();
+            }
+            addStudentToList(newName, newPhone, newClassOption);
+            await updateRemainingHours(newName);
+            closeEditModal();
+            showSaveConfirmation('Member updated. Name changed to: ' + newName);
+        }
+
+        function showSaveConfirmation(message) {
+            const confirmation = document.getElementById('save-confirmation');
+            confirmation.textContent = message;
+            confirmation.style.display = 'block';
+            setTimeout(() => {
+                confirmation.style.display = 'none';
+            }, 3000);
         }
 
         function updateClassOption(studentName, select) {
